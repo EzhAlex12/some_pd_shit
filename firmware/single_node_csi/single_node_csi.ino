@@ -11,8 +11,9 @@
  */
 
 #include <WiFi.h>
-#include <WiFiUdp.h>
 #include "esp_wifi.h"
+#include "esp_task.h"
+#include "ping/ping_sock.h"
 #include <math.h>
 
 // ====== НАСТРОЙКИ WI-FI ======
@@ -31,8 +32,12 @@ portMUX_TYPE     g_mux = portMUX_INITIALIZER_UNLOCKED;
 volatile uint8_t g_bssid[6] = {0};
 volatile bool    g_bssid_ok = false;
 
-WiFiUDP udpStim;
-uint32_t lastStim  = 0;
+// Источник CSI — ответы роутера на ICMP echo (ping) каждые 20 мс.
+// Раньше слали UDP на порт 9 шлюза: роутер на него не отвечает (максимум ICMP
+// «port unreachable», который ядро роутера ограничивает до ~1/с), а маячки идут
+// на 1 Мбит/с DSSS без OFDM и CSI не дают — в итоге было ~1 кадр/с вместо ~25.
+esp_ping_handle_t g_ping = NULL;
+
 uint32_t lastPrint = 0;
 uint32_t lastReconnect = 0;
 
@@ -69,6 +74,27 @@ void rememberBssid() {
   for (int k = 0; k < 6; k++) g_bssid[k] = b ? b[k] : 0;
   g_bssid_ok = (b != nullptr);
   Serial.printf("[WiFi] BSSID роутера: %s, канал %d\n", WiFi.BSSIDstr().c_str(), WiFi.channel());
+}
+
+void startPing() {
+  if (g_ping) {                                     // шлюз мог смениться после переподключения
+    esp_ping_stop(g_ping);
+    esp_ping_delete_session(g_ping);
+    g_ping = NULL;
+  }
+  esp_ping_config_t cfg = ESP_PING_DEFAULT_CONFIG();
+  cfg.count       = ESP_PING_COUNT_INFINITE;
+  cfg.interval_ms = 20;
+  cfg.timeout_ms  = 100;                            // потерянный ответ не тормозит поток на 1 с
+  cfg.data_size   = 1;
+  IPAddress gw = WiFi.gatewayIP();
+  IP_ADDR4(&cfg.target_addr, gw[0], gw[1], gw[2], gw[3]);
+  esp_ping_callbacks_t cbs = {};
+  if (esp_ping_new_session(&cfg, &cbs, &g_ping) == ESP_OK && esp_ping_start(g_ping) == ESP_OK) {
+    Serial.printf("[PING] Пингуем шлюз %s каждые %u мс\n", gw.toString().c_str(), (unsigned)cfg.interval_ms);
+  } else {
+    Serial.println("[PING] Не удалось запустить ping — CSI будет приходить редко");
+  }
 }
 
 void enableCSI() {
@@ -114,20 +140,11 @@ void setup() {
   rememberBssid();
 
   enableCSI();
-  udpStim.begin(0);
+  startPing();
 }
 
 void loop() {
   uint32_t now = millis();
-
-  // Отправка легкого UDP-пика роутеру каждые 20 мс (стимулирует входящие ACK-пакеты с CSI)
-  if (now - lastStim >= 20 && WiFi.status() == WL_CONNECTED) {
-    lastStim = now;
-    uint8_t ping_val = 0xAA;
-    udpStim.beginPacket(WiFi.gatewayIP(), 9);
-    udpStim.write(&ping_val, 1);
-    udpStim.endPacket();
-  }
 
   // Передача вектора поднесущих в Serial каждые 40 мс (~25 Гц)
   if (g_new_frame && (now - lastPrint >= 40)) {
@@ -171,5 +188,6 @@ void loop() {
     wasConnected = true;
     Serial.printf("[WiFi] снова в сети, IP: %s\n", WiFi.localIP().toString().c_str());
     rememberBssid();                                  // роутер мог смениться (mesh / роуминг)
+    startPing();
   }
 }

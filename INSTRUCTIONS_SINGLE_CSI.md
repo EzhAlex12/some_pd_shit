@@ -44,9 +44,14 @@
    ```
 4. В меню **Tools (Инструменты)** выберите параметры:
    * **Board:** `ESP32S3 Dev Module` (или вашу версию ESP32).
-   * **USB CDC On Boot:** `Enabled` *(обязательно для работы Serial через встроенный USB Type-C)*.
+   * **USB CDC On Boot:** зависит от того, в какой из двух разъёмов Type-C воткнут кабель:
+     * разъём **через USB-UART мост** (обычно подписан `COM` / `UART`; в системе виден как
+       `USB-Enhanced-SERIAL CH343`, `CP210x`, `CH340`, на Mac — `/dev/cu.usbserial...` / `/dev/cu.wchusbserial...`) →
+       **`Disabled`**. При `Enabled` весь вывод `Serial` уйдёт в другой, нативный USB-разъём, и в этом порту будет тишина;
+     * **нативный USB** чипа (подписан `USB`; в системе — `USB JTAG/serial debug unit`, на Mac — `/dev/cu.usbmodem...`) →
+       **`Enabled`**.
    * **Upload Speed:** `921600` (или `115200`).
-   * **Port:** выберите определившийся порт платы (например, `/dev/cu.usbmodem...` или `/dev/cu.usbserial...`).
+   * **Port:** выберите определившийся порт платы (например, `COM5` на Windows, `/dev/cu.usbmodem...` или `/dev/cu.usbserial...` на Mac).
 5. Нажмите кнопку **Upload (Загрузить)**.
 
 ---
