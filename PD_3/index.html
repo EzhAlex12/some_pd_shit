@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Присутствие по Wi‑Fi CSI</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0 auto; max-width: 920px; padding: 32px 20px; font: 16px system-ui; background: #10161c; color: #e6eff6; }
+  header, .controls { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
+  header { justify-content: space-between; }
+  h1 { font-size: clamp(24px, 5vw, 36px); margin: 0; }
+  .badge { padding: 6px 10px; background: #553a19; color: #ffd994; border-radius: 6px; }
+  section { margin: 20px 0; padding: 18px; background: #18232d; border-radius: 10px; }
+  button, input, select { color: inherit; background: #263644; border: 1px solid #5a7488; border-radius: 5px; padding: 8px; font: inherit; }
+  input { width: 100px; }
+  button { cursor: pointer; }
+  canvas { display: block; width: 100%; height: auto; }
+  output { display: block; font-size: 25px; font-weight: 650; }
+  p { color: #b6c9d8; }
+  .legend { display: flex; flex-wrap: wrap; gap: 16px; }
+  #metrics { line-height: 1.6; }
+</style>
+<header>
+  <h1>Присутствие по Wi‑Fi CSI</h1>
+  <span class="badge" id="source"></span>
+</header>
+<section class="controls">
+  <button id="play">Старт</button>
+  <button id="reset">Сначала</button>
+  <label>Seed <input id="seed" type="number" min="1" max="4294967295" step="1" value="42"></label>
+  <label>Скорость <select id="speed"><option value="1">1×</option><option value="5" selected>5×</option><option value="20">20×</option></select></label>
+  <label>Запись CSV <input id="file" type="file" accept=".csv,text/csv" style="width:auto;max-width:100%"></label>
+  <span id="error" role="alert"></span>
+</section>
+<section>
+  <output id="status" aria-live="polite"></output>
+  <p id="position"></p>
+  <canvas id="chart" width="840" height="290" aria-label="Отклонение CSI от пустого фона и дорожки присутствия"></canvas>
+  <p class="legend"><span style="color:#61d4ff">● Отклонение CSI</span><span style="color:#ffc47b">╌ Пороги</span><span>Нижние дорожки показывают интервалы занятости</span></p>
+</section>
+<section>
+  <button id="evaluate">Проверить 20 прогонов</button>
+  <p id="metrics" aria-live="polite"></p>
+</section>
+<script src="presence_mvp.js"></script>
+</html>
